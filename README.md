@@ -14,36 +14,25 @@ Egy rendszerszemléleti eszköz: feltöltesz egy beszélgetés-leiratot, jegyzet
 ## Hogyan működik
 
 ```
-Böngésző (React + Vite)  ──►  Cloudflare Worker proxy  ──►  Anthropic API
-        GitHub Pages            (API-kulcs itt él)          (streaming)
+Böngésző (React)  ──►  helyi Vite szerver (/api/analyze)  ──►  Anthropic API
+                       itt olvassa be a kulcsot a .env-ből       (streaming)
 ```
 
-- A frontend **soha nem látja az API-kulcsot.** A kulcs kizárólag a Worker titkos változója (`ANTHROPIC_API_KEY`).
-- A Worker **fixen beállítja a modellt, a token-limitet és a streamelést**, a böngésző csak az üzeneteket küldheti. Így nem lehet drágább modellt vagy nagyobb keretet kérni.
-- A Worker streameli a választ, és újrapróbálja az átmeneti hibákat (429, 529, 5xx), így a hosszú generálás nem fut 524-es időtúllépésbe.
+- Az **Anthropic API-kulcs csak a saját gépeden lévő `.env` fájlban él**, `ANTHROPIC_API_KEY` néven. Nincs `VITE_` előtag, ezért a Vite soha nem teszi a böngészős kódba, és nincs a repóban sem.
+- A helyi szerver fixen beállítja a modellt, a token-limitet és a streamelést; a böngésző csak az üzeneteket küldheti.
+- Mivel a kulcs csak a helyi szerverben van, az eszköz **csak a saját gépeden fut** (nem statikus, publikus oldalként).
 
-## Futtatás helyben
+## Futtatás
 
 Követelmény: Node 20+.
 
 ```bash
 npm install --legacy-peer-deps
-npm run dev          # http://localhost:5173
+cp .env.example .env     # majd írd be a saját kulcsodat: ANTHROPIC_API_KEY=...
+npm run dev              # http://localhost:5173/causal-loop-analyzer/
 ```
 
-Alapból a közös proxyt használja. Saját Workerhez másold át a `.env.example`-t `.env`-nek, és állítsd be a `VITE_PROXY_URL`-t.
-
-## Saját proxy telepítése
-
-```bash
-cd proxy
-npx wrangler secret put ANTHROPIC_API_KEY   # a kulcs csak itt él
-npx wrangler deploy
-```
-
-- A használt **modell** a `proxy/wrangler.toml` `MODEL` változójában van, ott cserélhető kódmódosítás nélkül.
-- Az engedélyezett eredetek (`ALLOWED_ORIGINS`) a `proxy/worker.js` elején vannak. Írd át a saját oldalad címére.
-- A Worker az eredetet csak böngészőkre szűri. **Állíts be Anthropic költséglimitet és Cloudflare rate limitet**, különben a Worker URL-jét bárki hívhatja a te kulcsoddal.
+A `.env` a `.gitignore`-ban van, nem kerül fel a GitHubra. A modell a `vite.config.js` tetején állítható (`MODEL`).
 
 ## Fejlesztés
 
@@ -51,8 +40,6 @@ npx wrangler deploy
 npm run lint
 npm run build
 ```
-
-A `main` ágra pusholt változás a GitHub Actions (`.github/workflows/deploy.yml`) segítségével kerül GitHub Pagesre.
 
 ## Szerkezet
 
@@ -62,5 +49,6 @@ A `main` ágra pusholt változás a GitHub Actions (`.github/workflows/deploy.ym
 | `src/components/graph` | a hurokdiagram (csomópontok, élek, jelmagyarázat) |
 | `src/components/intervention` | beavatkozási terv |
 | `src/constants/prompt.js` | az elemző prompt |
-| `src/constants/config.js` | a proxy címe |
-| `proxy/` | Cloudflare Worker (kulcs, modell, limitek, újrapróbálás) |
+| `src/constants/config.js` | a helyi végpont címe |
+| `vite.config.js` | helyi proxy: kulcs a `.env`-ből, fix modell és limitek |
+| `proxy/` | régi Cloudflare Worker (már nem használt, törölhető) |

@@ -1,7 +1,7 @@
 // Client-side configuration.
 //
-// The model id is NOT set here: the Cloudflare Worker (proxy/worker.js) is the
-// single source of truth for which model runs and how many tokens it may use.
-// The client only needs to know where the proxy lives.
-export const PROXY_URL =
-  import.meta.env.VITE_PROXY_URL || 'https://causal-loop-proxy.gergo-lencses.workers.dev'
+// The browser talks only to the local dev/preview server (see vite.config.js),
+// which holds the Anthropic API key from the machine's own .env file. The key
+// is never part of the bundle and never leaves this computer except to Anthropic.
+// base is '/causal-loop-analyzer/', so the endpoint is resolved against it.
+export const PROXY_URL = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/api/analyze`
