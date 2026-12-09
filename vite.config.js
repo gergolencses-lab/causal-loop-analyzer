@@ -19,6 +19,19 @@ function localAnalyzeProxy(apiKey) {
     // Registered before Vite's base-path handling, so match with or without the base prefix.
     if (!req.url.split('?')[0].endsWith('/api/analyze')) return next()
     if (req.method !== 'POST') { res.statusCode = 405; return res.end('Method Not Allowed') }
+
+    // CSRF guard: only this app's own page may spend the key. A foreign site in
+    // the same browser must not be able to POST here (a "simple" text/plain
+    // request needs no preflight), so require same-origin and a JSON content type.
+    const site = req.headers['sec-fetch-site']
+    const origin = req.headers.origin
+    const sameOrigin = !origin || new URL(origin).host === req.headers.host
+    const fetchOk = !site || site === 'same-origin' || site === 'none'
+    const isJson = (req.headers['content-type'] || '').toLowerCase().startsWith('application/json')
+    if (!sameOrigin || !fetchOk || !isJson) {
+      res.statusCode = 403
+      return res.end('Forbidden')
+    }
     if (!apiKey) {
       res.statusCode = 500
       return res.end('ANTHROPIC_API_KEY is not set in your local .env file.')
