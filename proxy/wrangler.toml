@@ -4,3 +4,7 @@ compatibility_date = "2024-11-01"
 
 # Secret (do NOT put here) — set once with:
 #   cd proxy && npx wrangler secret put ANTHROPIC_API_KEY
+
+# Model used for every analysis. Change here to switch models, no code edit needed.
+[vars]
+MODEL = "claude-opus-5-5"

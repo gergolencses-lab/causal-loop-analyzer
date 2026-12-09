@@ -17,6 +17,13 @@ const ALLOWED_ORIGINS = [
   'http://localhost:5173', // local Vite dev
 ];
 
+// The proxy, not the browser, decides which model runs and how much it may
+// spend. Override the model without a code change via the MODEL variable in
+// wrangler.toml (or `wrangler deploy --var MODEL:...`).
+const DEFAULT_MODEL = 'claude-opus-5-5';
+const MAX_OUTPUT_TOKENS = 8192;
+const MAX_BODY_BYTES = 1_500_000; // ~1.5 MB of request JSON (uploaded text/PDF/DOCX content)
+
 const MAX_RETRIES = 5;
 const MAX_BACKOFF_MS = 8000;
 const RETRYABLE_SSE_ERRORS = new Set(['overloaded_error', 'rate_limit_error', 'api_error']);
@@ -91,7 +98,30 @@ export default {
       });
     }
 
-    const body = await request.text();
+    const raw = await request.text();
+    if (raw.length > MAX_BODY_BYTES) {
+      return new Response('Payload Too Large', { status: 413, headers: corsHeaders(origin) });
+    }
+
+    let parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return new Response('Bad Request', { status: 400, headers: corsHeaders(origin) });
+    }
+    if (!parsed || !Array.isArray(parsed.messages) || parsed.messages.length === 0) {
+      return new Response('Bad Request', { status: 400, headers: corsHeaders(origin) });
+    }
+
+    // Whitelist: forward only the messages. Model, token limit and streaming
+    // are fixed here, so a caller cannot pick a pricier model or a bigger budget,
+    // and cannot add tools or system prompts.
+    const body = JSON.stringify({
+      model: env.MODEL || DEFAULT_MODEL,
+      max_tokens: MAX_OUTPUT_TOKENS,
+      stream: true,
+      messages: parsed.messages,
+    });
 
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
       const upstream = await callAnthropic(body, env.ANTHROPIC_API_KEY);

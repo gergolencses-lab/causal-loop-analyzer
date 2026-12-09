@@ -5,8 +5,7 @@ import ResultsScreen from './components/results/ResultsScreen'
 import { readFile } from './utils/fileHelpers'
 import { COMBINED_PROMPT, LANG_NAMES, PROGRESS_STEPS } from './constants/prompt'
 
-// Anthropic API key now lives server-side in the Cloudflare Worker proxy (proxy/worker.js).
-const PROXY_URL = 'https://causal-loop-proxy.gergo-lencses.workers.dev';
+import { PROXY_URL } from './constants/config'
 
 export default function App() {
   const [screen, setScreen] = useState('upload')
@@ -55,9 +54,7 @@ export default function App() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          model: 'claude-opus-4-8',
-          max_tokens: 8192,
-          stream: true,
+          // model, max_tokens and stream are enforced by the proxy (proxy/worker.js)
           messages: [{
             role: 'user',
             content: [{ type: 'text', text: COMBINED_PROMPT }, ...contentBlocks]
