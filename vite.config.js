@@ -25,7 +25,15 @@ function localAnalyzeProxy(apiKey) {
     // request needs no preflight), so require same-origin and a JSON content type.
     const site = req.headers['sec-fetch-site']
     const origin = req.headers.origin
-    const sameOrigin = !origin || new URL(origin).host === req.headers.host
+    // Host must be a loopback name (blocks DNS rebinding, where a foreign domain
+    // resolves to 127.0.0.1 and then Origin and Host trivially match). Origin must
+    // parse and be the same loopback host; "null" or garbage counts as cross-origin.
+    const LOOPBACK = ['localhost', '127.0.0.1', '[::1]']
+    const hostName = String(req.headers.host || '').replace(/:\d+$/, '')
+    let sameOrigin = LOOPBACK.includes(hostName)
+    if (sameOrigin && origin) {
+      try { sameOrigin = new URL(origin).host === req.headers.host } catch { sameOrigin = false }
+    }
     const fetchOk = !site || site === 'same-origin' || site === 'none'
     const isJson = (req.headers['content-type'] || '').toLowerCase().startsWith('application/json')
     if (!sameOrigin || !fetchOk || !isJson) {
